@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mini Ludo RL Arena</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap');
+
+    :root {
+      --bg: #08131f;
+      --bg-2: #0e1e2f;
+      --panel: rgba(12, 23, 35, 0.8);
+      --panel-border: rgba(164, 202, 255, 0.15);
+      --text: #f4f8ff;
+      --muted: #9eb0c6;
+      --accent: #ffd166;
+      --accent-2: #00d9c0;
+      --danger: #ff6b6b;
+      --human: #ff7b7b;
+      --ai: #69a7ff;
+      --cell: rgba(255, 255, 255, 0.05);
+      --cell-border: rgba(255, 255, 255, 0.08);
+      --shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Space Grotesk', sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 20% 20%, rgba(0, 217, 192, 0.18), transparent 26%),
+        radial-gradient(circle at 80% 10%, rgba(255, 209, 102, 0.18), transparent 24%),
+        radial-gradient(circle at 70% 80%, rgba(105, 167, 255, 0.2), transparent 28%),
+        linear-gradient(145deg, #050b12 0%, var(--bg) 45%, var(--bg-2) 100%);
+      overflow-x: hidden;
+    }
+
+    .orbs::before,
+    .orbs::after {
+      content: '';
+      position: fixed;
+      inset: auto;
+      border-radius: 50%;
+      filter: blur(20px);
+      pointer-events: none;
+      opacity: 0.45;
+    }
+
+    .orbs::before {
+      width: 260px;
+      height: 260px;
+      left: -90px;
+      bottom: -60px;
+      background: rgba(0, 217, 192, 0.18);
+    }
+
+    .orbs::after {
+      width: 320px;
+      height: 320px;
+      right: -130px;
+      top: -100px;
+      background: rgba(255, 209, 102, 0.18);
+    }
+
+    .shell {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 28px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.7fr) minmax(320px, 0.9fr);
+      gap: 24px;
+      align-items: start;
+    }
+
+    .hero {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 20px;
+      padding: 4px 2px 10px;
+    }
+
+    .eyebrow {
+      text-transform: uppercase;
+      letter-spacing: 0.24em;
+      color: var(--accent-2);
+      font-size: 0.74rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2.4rem, 4vw, 4.6rem);
+      line-height: 0.95;
+      letter-spacing: -0.05em;
+    }
+
+    .subhead {
+      margin: 14px 0 0;
+      max-width: 56ch;
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1.6;
+    }
+
+    .hero-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: flex-end;
+    }
+
+    .badge {
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      font-size: 0.9rem;
+      backdrop-filter: blur(12px);
+    }
+
+    .board-card,
+    .side-card {
+      background: var(--panel);
+      border: 1px solid var(--panel-border);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+      border-radius: 28px;
+    }
+
+    .board-card {
+      padding: 22px;
+    }
+
+    .board-topline {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .status-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--accent-2);
+      box-shadow: 0 0 18px rgba(0, 217, 192, 0.9);
+    }
+
+    .track-wrap {
+      border-radius: 24px;
+      padding: 16px;
+      background:
+        linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02)),
+        linear-gradient(145deg, rgba(105, 167, 255, 0.06), rgba(0, 217, 192, 0.05));
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .track {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .cell {
+      min-height: 110px;
+      border-radius: 20px;
+      background: var(--cell);
+      border: 1px solid var(--cell-border);
+      padding: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .cell.finish {
+      background: linear-gradient(180deg, rgba(255, 209, 102, 0.14), rgba(255, 255, 255, 0.05));
+      border-color: rgba(255, 209, 102, 0.25);
+    }
+
+    .cell.home {
+      background: linear-gradient(180deg, rgba(255, 123, 123, 0.12), rgba(105, 167, 255, 0.1));
+    }
+
+    .cell-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .token-stack {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      min-height: 62px;
+      align-content: flex-start;
+    }
+
+    .token {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      color: white;
+      font-size: 0.95rem;
+      font-weight: 700;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+      border: 2px solid rgba(255, 255, 255, 0.6);
+      cursor: pointer;
+      user-select: none;
+      transition: transform 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+    }
+
+    .token:hover {
+      transform: translateY(-2px) scale(1.04);
+    }
+
+    .token.human {
+      background: linear-gradient(145deg, #ff8f8f, var(--human));
+    }
+
+    .token.ai {
+      background: linear-gradient(145deg, #8ac0ff, var(--ai));
+    }
+
+    .token.faded {
+      opacity: 0.55;
+    }
+
+    .token.disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+      transform: none;
+      box-shadow: none;
+    }
+
+    .token.selectable {
+      outline: 2px solid var(--accent);
+    }
+
+    .controls-grid {
+      display: grid;
+      gap: 16px;
+    }
+
+    .side-card {
+      padding: 20px;
+    }
+
+    .side-card h2 {
+      margin: 0 0 12px;
+      font-size: 1.2rem;
+      letter-spacing: -0.03em;
+    }
+
+    .turn-box {
+      border-radius: 22px;
+      padding: 16px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.03));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .turn-title {
+      font-size: 0.86rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      margin-bottom: 6px;
+    }
+
+    .turn-value {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .turn-note {
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 0.95rem;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .actions button,
+    .single button {
+      border: 0;
+      border-radius: 16px;
+      padding: 14px 16px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 150ms ease, filter 150ms ease, opacity 150ms ease;
+    }
+
+    .actions button:hover,
+    .single button:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.05);
+    }
+
+    .primary {
+      background: linear-gradient(135deg, var(--accent), #ffe69d);
+      color: #10161f;
+    }
+
+    .secondary {
+      background: linear-gradient(135deg, rgba(105, 167, 255, 0.2), rgba(0, 217, 192, 0.22));
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .ghost {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .dice-display {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 16px;
+      border-radius: 22px;
+      margin-top: 16px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .dice-face {
+      width: 74px;
+      height: 74px;
+      display: grid;
+      place-items: center;
+      border-radius: 20px;
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.06));
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 2rem;
+      font-weight: 700;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .stat {
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-size: 0.82rem;
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .token-palette {
+      display: grid;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .player-card {
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .player-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .player-name {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+    }
+
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      box-shadow: 0 0 16px currentColor;
+    }
+
+    .player-small {
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.45;
+    }
+
+    .log {
+      margin-top: 16px;
+      max-height: 210px;
+      overflow: auto;
+      padding-right: 6px;
+    }
+
+    .log-entry {
+      padding: 12px 14px;
+      border-radius: 16px;
+      margin-bottom: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      color: var(--muted);
+      line-height: 1.45;
+      animation: fade-in 240ms ease;
+    }
+
+    .log-entry strong {
+      color: var(--text);
+    }
+
+    .select-hint {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .footer-note {
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    .winner-banner {
+      display: none;
+      margin-top: 16px;
+      padding: 16px;
+      border-radius: 20px;
+      background: linear-gradient(135deg, rgba(255, 209, 102, 0.18), rgba(0, 217, 192, 0.16));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .winner-banner.show {
+      display: block;
+    }
+
+    .pulse {
+      animation: pulse 1.15s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+
+    @keyframes fade-in {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 1080px) {
+      .shell {
+        grid-template-columns: 1fr;
+      }
+
+      .hero {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .hero-badges {
+        justify-content: flex-start;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .shell {
+        padding: 16px;
+      }
+
+      .track {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+
+      .cell {
+        min-height: 96px;
+      }
+
+      .actions {
+        grid-template-columns: 1fr;
+      }
+
+      .stat-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="orbs"></div>
+  <main class="shell">
+    <section class="hero">
+      <div>
+        <div class="eyebrow">Q-learning mini game</div>
+        <h1>Mini Ludo RL Arena</h1>
+        <p class="subhead">
+          A compact two-player Ludo-style race where you control the human tokens and the AI learns which token to move with Q-learning.
+          Roll the dice, choose a token, and let the agent improve over time.
+        </p>
+      </div>
+      <div class="hero-badges">
+        <div class="badge">Human vs AI</div>
+        <div class="badge">2 tokens per player</div>
+        <div class="badge">Q-learning policy</div>
+      </div>
+    </section>
+
+    <section class="board-card">
+      <div class="board-topline">
+        <div class="status-pill">
+          <span class="status-dot" id="statusDot"></span>
+          <span id="statusText">Your turn to roll</span>
+        </div>
+        <div class="status-pill">
+          <span>Dice</span>
+          <strong id="diceText">-</strong>
+        </div>
+      </div>
+
+      <div class="track-wrap">
+        <div class="track" id="track"></div>
+      </div>
+
+      <div class="winner-banner" id="winnerBanner"></div>
+    </section>
+
+    <aside class="controls-grid">
+      <section class="side-card">
+        <h2>Controls</h2>
+        <div class="turn-box">
+          <div class="turn-title">Current move</div>
+          <div class="turn-value" id="turnValue">Human</div>
+          <div class="turn-note" id="turnNote">Roll the dice, then click one of your highlighted tokens to move it.</div>
+        </div>
+
+        <div class="actions">
+          <button class="primary" id="rollButton">Roll Dice</button>
+          <button class="secondary" id="trainButton">Train AI</button>
+          <button class="ghost" id="resetButton">Reset Game</button>
+          <button class="ghost" id="demoButton">AI Demo</button>
+        </div>
+
+        <div class="dice-display">
+          <div>
+            <div class="turn-title">Last roll</div>
+            <div style="font-weight:700; font-size:1.1rem;" id="diceLabel">No roll yet</div>
+          </div>
+          <div class="dice-face pulse" id="diceFace">-</div>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat">
+            <div class="stat-label">Human wins</div>
+            <div class="stat-value" id="humanWins">0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">AI wins</div>
+            <div class="stat-value" id="aiWins">0</div>
+          </div>
+          <div class="stat">
+            <div class="stat-label">Q-states</div>
+            <div class="stat-value" id="qStates">0</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="side-card">
+        <h2>Players</h2>
+        <div class="token-palette">
+          <div class="player-card">
+            <div class="player-row">
+              <div class="player-name"><span class="swatch" style="background: var(--human); color: var(--human);"></span> Human</div>
+              <strong id="humanProgress">0 / 2 finished</strong>
+            </div>
+            <div class="player-small">Choose the token to move after each roll. Exact landing is required to finish.</div>
+          </div>
+          <div class="player-card">
+            <div class="player-row">
+              <div class="player-name"><span class="swatch" style="background: var(--ai); color: var(--ai);"></span> AI</div>
+              <strong id="aiProgress">0 / 2 finished</strong>
+            </div>
+            <div class="player-small">The AI uses a Q-table keyed by board state and dice value to pick which token to advance.</div>
+          </div>
+        </div>
+
+        <div class="log" id="log"></div>
+        <div class="footer-note">
+          Tip: use <strong>Train AI</strong> to improve the policy before playing. The demo button lets the AI play itself so you can watch learning-driven choices.
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script>
+    const BOARD_SIZE = 20;
+    const TOKEN_COUNT = 2;
+    const HUMAN = 0;
+    const AI = 1;
+    const HUMAN_COLOR = 'var(--human)';
+    const AI_COLOR = 'var(--ai)';
+
+    class QLearningAgent {
+      constructor() {
+        this.qTable = new Map();
+        this.learningRate = 0.12;
+        this.discountFactor = 0.92;
+        this.epsilon = 0.18;
+      }
+
+      key(state, action) {
+        return `${state}|${action}`;
+      }
+
+      getQValue(state, action) {
+        return this.qTable.get(this.key(state, action)) ?? 0;
+      }
+
+      setQValue(state, action, value) {
+        this.qTable.set(this.key(state, action), value);
+      }
+
+      availableActions(positions, dice) {
+        const actions = [];
+        for (let index = 0; index < positions.length; index += 1) {
+          if (positions[index] < BOARD_SIZE && positions[index] + dice <= BOARD_SIZE) {
+            actions.push(index);
+          }
+        }
+        return actions;
+      }
+
+      chooseAction(state, positions, dice, explore = true) {
+        const legalActions = this.availableActions(positions, dice);
+        if (!legalActions.length) {
+          return -1;
+        }
+
+        if (explore && Math.random() < this.epsilon) {
+          return legalActions[Math.floor(Math.random() * legalActions.length)];
+        }
+
+        let bestAction = legalActions[0];
+        let bestValue = this.getQValue(state, bestAction);
+
+        for (const action of legalActions.slice(1)) {
+          const value = this.getQValue(state, action);
+          if (value > bestValue) {
+            bestValue = value;
+            bestAction = action;
+          }
+        }
+
+        return bestAction;
+      }
+
+      update(state, action, reward, nextState, nextPositions, nextDice, nextLegalActions) {
+        const currentQ = this.getQValue(state, action);
+        const futureQ = nextLegalActions.length
+          ? Math.max(...nextLegalActions.map((nextAction) => this.getQValue(nextState, nextAction)))
+          : 0;
+
+        const updated = currentQ + this.learningRate * (reward + this.discountFactor * futureQ - currentQ);
+        this.setQValue(state, action, updated);
+      }
+    }
+
+    class MiniLudoGame {
+      constructor() {
+        this.agent = new QLearningAgent();
+        this.trackEl = document.getElementById('track');
+        this.logEl = document.getElementById('log');
+        this.statusTextEl = document.getElementById('statusText');
+        this.statusDotEl = document.getElementById('statusDot');
+        this.turnValueEl = document.getElementById('turnValue');
+        this.turnNoteEl = document.getElementById('turnNote');
+        this.diceTextEl = document.getElementById('diceText');
+        this.diceLabelEl = document.getElementById('diceLabel');
+        this.diceFaceEl = document.getElementById('diceFace');
+        this.rollButton = document.getElementById('rollButton');
+        this.trainButton = document.getElementById('trainButton');
+        this.resetButton = document.getElementById('resetButton');
+        this.demoButton = document.getElementById('demoButton');
+        this.winnerBanner = document.getElementById('winnerBanner');
+        this.humanWinsEl = document.getElementById('humanWins');
+        this.aiWinsEl = document.getElementById('aiWins');
+        this.qStatesEl = document.getElementById('qStates');
+        this.humanProgressEl = document.getElementById('humanProgress');
+        this.aiProgressEl = document.getElementById('aiProgress');
+
+        this.boardCells = [];
+        this.state = null;
+        this.awaitingMove = false;
+        this.rollPending = false;
+        this.activeDice = 0;
+        this.gameOver = false;
+        this.trainingMode = false;
+        this.aiDemoMode = false;
+        this.humanWins = 0;
+        this.aiWins = 0;
+        this.pendingRewardState = null;
+        this.pendingRewardAction = null;
+
+        this.initBoard();
+        this.bindEvents();
+        this.resetGame(true);
+      }
+
+      initBoard() {
+        this.trackEl.innerHTML = '';
+        for (let index = 0; index <= BOARD_SIZE; index += 1) {
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          if (index === BOARD_SIZE) {
+            cell.classList.add('finish');
+          }
+          if (index === 0) {
+            cell.classList.add('home');
+          }
+          cell.dataset.index = String(index);
+
+          const label = document.createElement('div');
+          label.className = 'cell-label';
+          label.innerHTML = `<span>Cell ${index}</span><span>${index === BOARD_SIZE ? 'Finish' : ''}</span>`;
+
+          const stack = document.createElement('div');
+          stack.className = 'token-stack';
+
+          cell.appendChild(label);
+          cell.appendChild(stack);
+          this.trackEl.appendChild(cell);
+          this.boardCells.push({ cell, stack });
+        }
+      }
+
+      bindEvents() {
+        this.rollButton.addEventListener('click', () => {
+          if (!this.gameOver && !this.trainingMode && !this.aiDemoMode) {
+            this.handleHumanRoll();
+          }
+        });
+
+        this.trainButton.addEventListener('click', async () => {
+          if (this.trainingMode) {
+            return;
+          }
+          this.trainingMode = true;
+          this.rollButton.disabled = true;
+          this.trainButton.disabled = true;
+          this.demoButton.disabled = true;
+          this.turnNoteEl.textContent = 'Training AI in self-play. Please wait a moment.';
+          this.addLog('Training started: running 2,000 self-play episodes.');
+          await this.trainAI(2000);
+          this.trainingMode = false;
+          this.rollButton.disabled = false;
+          this.trainButton.disabled = false;
+          this.demoButton.disabled = false;
+          this.addLog('Training finished. The Q-table has been updated.');
+          this.updateStats();
+          this.updateStatus('AI trained and ready.');
+        });
+
+        this.resetButton.addEventListener('click', () => {
+          if (!this.trainingMode) {
+            this.resetGame();
+          }
+        });
+
+        this.demoButton.addEventListener('click', async () => {
+          if (this.trainingMode || this.aiDemoMode || this.gameOver) {
+            return;
+          }
+          this.aiDemoMode = true;
+          this.rollButton.disabled = true;
+          this.trainButton.disabled = true;
+          this.demoButton.disabled = true;
+          this.addLog('AI demo started: the agent will play both sides for a short showcase.');
+          await this.playAIDemo(1);
+          this.aiDemoMode = false;
+          this.rollButton.disabled = false;
+          this.trainButton.disabled = false;
+          this.demoButton.disabled = false;
+          this.updateStatus('Demo complete. Reset or continue playing.');
+        });
+      }
+
+      resetGame(clearLog = false) {
+        this.state = {
+          positions: [Array(TOKEN_COUNT).fill(0), Array(TOKEN_COUNT).fill(0)],
+          finished: [0, 0],
+          currentPlayer: HUMAN,
+        };
+        this.awaitingMove = false;
+        this.rollPending = false;
+        this.activeDice = 0;
+        this.gameOver = false;
+        this.pendingRewardState = null;
+        this.pendingRewardAction = null;
+        this.winnerBanner.classList.remove('show');
+        this.winnerBanner.textContent = '';
+        this.statusDotEl.style.background = 'var(--accent-2)';
+        this.statusDotEl.style.boxShadow = '0 0 18px rgba(0, 217, 192, 0.9)';
+        this.updateStatus('Your turn to roll');
+        this.turnValueEl.textContent = 'Human';
+        this.turnNoteEl.textContent = 'Roll the dice, then click one of your highlighted tokens to move it.';
+        this.diceTextEl.textContent = '-';
+        this.diceLabelEl.textContent = 'No roll yet';
+        this.diceFaceEl.textContent = '-';
+        if (clearLog) {
+          this.logEl.innerHTML = '';
+        }
+        this.addLog('New game started. Both players begin at cell 0.');
+        this.render();
+        this.updateStats();
+      }
+
+      updateStatus(text) {
+        this.statusTextEl.textContent = text;
+      }
+
+      addLog(message) {
+        const entry = document.createElement('div');
+        entry.className = 'log-entry';
+        entry.innerHTML = message;
+        this.logEl.prepend(entry);
+      }
+
+      rollDice() {
+        return Math.floor(Math.random() * 6) + 1;
+      }
+
+      stateKey(player, dice) {
+        return [
+          player,
+          dice,
+          ...this.state.positions[HUMAN],
+          ...this.state.positions[AI],
+          this.state.finished[HUMAN],
+          this.state.finished[AI],
+        ].join('|');
+      }
+
+      legalActionsFor(player, dice, positions = null) {
+        const source = positions ?? this.state.positions[player];
+        return this.agent.availableActions(source, dice);
+      }
+
+      describeTurn(player) {
+        return player === HUMAN ? 'Human' : 'AI';
+      }
+
+      highlightSelectableTokens(player, dice) {
+        const legalActions = this.legalActionsFor(player, dice);
+        const selector = `[data-player="${player}"]`;
+        document.querySelectorAll(selector).forEach((token) => {
+          token.classList.remove('disabled', 'pulse');
+          const tokenIndex = Number(token.dataset.tokenIndex);
+          if (legalActions.includes(tokenIndex)) {
+            token.classList.add('pulse', 'selectable');
+          } else {
+            token.classList.add('disabled');
+          }
+        });
+      }
+
+      clearSelectableTokens() {
+        document.querySelectorAll('.token').forEach((token) => {
+          token.classList.remove('disabled', 'pulse');
+        });
+      }
+
+      render() {
+        this.boardCells.forEach(({ stack }) => {
+          stack.innerHTML = '';
+        });
+
+        for (const player of [HUMAN, AI]) {
+          const colorClass = player === HUMAN ? 'human' : 'ai';
+          const label = player === HUMAN ? 'H' : 'A';
+
+          for (let tokenIndex = 0; tokenIndex < TOKEN_COUNT; tokenIndex += 1) {
+            const position = this.state.positions[player][tokenIndex];
+            const cellIndex = Math.min(position, BOARD_SIZE);
+            const token = document.createElement('div');
+            token.className = `token ${colorClass}`;
+            token.textContent = label + (tokenIndex + 1);
+            token.dataset.player = String(player);
+            token.dataset.tokenIndex = String(tokenIndex);
+            token.dataset.position = String(position);
+
+            if (player === HUMAN && this.state.currentPlayer === HUMAN && this.awaitingMove) {
+              const legalActions = this.legalActionsFor(HUMAN, this.activeDice);
+              if (legalActions.includes(tokenIndex)) {
+                token.classList.add('selectable', 'pulse');
+              } else {
+                token.classList.add('disabled');
+              }
+            }
+
+            if (player === HUMAN && !this.gameOver && this.state.currentPlayer === HUMAN && this.awaitingMove) {
+              token.addEventListener('click', () => this.handleHumanMove(tokenIndex));
+            }
+
+            if (player === AI && !this.gameOver && this.state.currentPlayer === AI && this.aiDemoMode) {
+              token.classList.add('faded');
+            }
+
+            this.boardCells[cellIndex].stack.appendChild(token);
+          }
+        }
+
+        this.humanProgressEl.textContent = `${this.state.finished[HUMAN]} / ${TOKEN_COUNT} finished`;
+        this.aiProgressEl.textContent = `${this.state.finished[AI]} / ${TOKEN_COUNT} finished`;
+        this.qStatesEl.textContent = String(this.agent.qTable.size);
+      }
+
+      updateStats() {
+        this.humanWinsEl.textContent = String(this.humanWins);
+        this.aiWinsEl.textContent = String(this.aiWins);
+        this.qStatesEl.textContent = String(this.agent.qTable.size);
+      }
+
+      applyMove(player, tokenIndex, dice) {
+        const positions = this.state.positions[player];
+        const currentPosition = positions[tokenIndex];
+
+        if (currentPosition >= BOARD_SIZE || currentPosition + dice > BOARD_SIZE) {
+          return { moved: false, reward: -0.6, reachedFinish: false };
+        }
+
+        positions[tokenIndex] += dice;
+        let reward = dice * 0.35;
+        let reachedFinish = false;
+
+        if (positions[tokenIndex] === BOARD_SIZE) {
+          this.state.finished[player] += 1;
+          reward += 12;
+          reachedFinish = true;
+        }
+
+        if (this.state.finished[player] === TOKEN_COUNT) {
+          reward += 100;
+        }
+
+        return { moved: true, reward, reachedFinish };
+      }
+
+      endTurn(nextPlayer) {
+        this.state.currentPlayer = nextPlayer;
+        this.awaitingMove = false;
+        this.rollPending = false;
+        this.activeDice = 0;
+        this.clearSelectableTokens();
+        this.render();
+      }
+
+      finishGame(winner) {
+        this.gameOver = true;
+        const isHumanWinner = winner === HUMAN;
+        if (isHumanWinner) {
+          this.humanWins += 1;
+          this.statusDotEl.style.background = 'var(--human)';
+          this.statusDotEl.style.boxShadow = '0 0 18px rgba(255, 123, 123, 0.95)';
+          this.winnerBanner.textContent = 'Human wins the race. Reset to play again or train the AI and challenge it once more.';
+          this.addLog('<strong>Game over:</strong> Human wins.');
+        } else {
+          this.aiWins += 1;
+          this.statusDotEl.style.background = 'var(--ai)';
+          this.statusDotEl.style.boxShadow = '0 0 18px rgba(105, 167, 255, 0.95)';
+          this.winnerBanner.textContent = 'AI wins the race. Train it longer or try a new game.';
+          this.addLog('<strong>Game over:</strong> AI wins.');
+        }
+        this.winnerBanner.classList.add('show');
+        this.turnValueEl.textContent = isHumanWinner ? 'Human wins' : 'AI wins';
+        this.turnNoteEl.textContent = 'The match is complete. Use Reset Game to start over.';
+        this.updateStatus(isHumanWinner ? 'Human wins' : 'AI wins');
+        this.updateStats();
+        this.render();
+      }
+
+      async handleHumanRoll() {
+        if (this.state.currentPlayer !== HUMAN || this.awaitingMove || this.gameOver) {
+          return;
+        }
+
+        this.activeDice = this.rollDice();
+        this.rollPending = true;
+        this.awaitingMove = true;
+        this.diceTextEl.textContent = String(this.activeDice);
+        this.diceLabelEl.textContent = `You rolled ${this.activeDice}`;
+        this.diceFaceEl.textContent = String(this.activeDice);
+        this.turnValueEl.textContent = 'Human move';
+        this.turnNoteEl.innerHTML = 'Select a highlighted token to move. <span class="select-hint">Only legal tokens are clickable.</span>';
+        this.updateStatus('Choose a token to move');
+        this.addLog(`Human rolled a <strong>${this.activeDice}</strong>. Choose a token to move.`);
+        this.render();
+      }
+
+      handleHumanMove(tokenIndex) {
+        if (!this.awaitingMove || this.state.currentPlayer !== HUMAN || this.gameOver) {
+          return;
+        }
+
+        const state = this.stateKey(HUMAN, this.activeDice);
+        const legalActions = this.legalActionsFor(HUMAN, this.activeDice);
+        if (!legalActions.includes(tokenIndex)) {
+          return;
+        }
+
+        const moveResult = this.applyMove(HUMAN, tokenIndex, this.activeDice);
+        const nextState = this.stateKey(AI, 0);
+        const nextLegalActions = this.legalActionsFor(AI, 1, this.state.positions[AI]);
+        this.agent.update(state, tokenIndex, moveResult.reward, nextState, this.state.positions[AI], 1, nextLegalActions);
+
+        this.render();
+        this.addLog(`Human moved token ${tokenIndex + 1} by <strong>${this.activeDice}</strong> to cell <strong>${this.state.positions[HUMAN][tokenIndex]}</strong>.`);
+
+        if (this.state.finished[HUMAN] === TOKEN_COUNT) {
+          this.finishGame(HUMAN);
+          return;
+        }
+
+        this.endTurn(AI);
+        this.updateStatus('AI is thinking');
+        this.turnValueEl.textContent = 'AI';
+        this.turnNoteEl.textContent = 'The AI rolls automatically and picks a token using its Q-table.';
+        setTimeout(() => this.handleAiTurn(), 450);
+      }
+
+      async handleAiTurn() {
+        if (this.gameOver || this.state.currentPlayer !== AI) {
+          return;
+        }
+
+        const dice = this.rollDice();
+        this.activeDice = dice;
+        const state = this.stateKey(AI, dice);
+        const legalActions = this.legalActionsFor(AI, dice);
+        this.diceTextEl.textContent = String(dice);
+        this.diceLabelEl.textContent = `AI rolled ${dice}`;
+        this.diceFaceEl.textContent = String(dice);
+        this.turnValueEl.textContent = 'AI move';
+        this.turnNoteEl.textContent = 'The agent selects the best token based on its learned Q-values.';
+        this.updateStatus('AI is choosing');
+        this.addLog(`AI rolled a <strong>${dice}</strong>.`);
+
+        if (!legalActions.length) {
+          this.addLog('AI has no legal moves and passes the turn.');
+          this.endTurn(HUMAN);
+          this.updateStatus('Your turn to roll');
+          this.turnValueEl.textContent = 'Human';
+          this.turnNoteEl.textContent = 'Roll the dice, then click one of your highlighted tokens to move it.';
+          return;
+        }
+
+        const chosenAction = this.agent.chooseAction(state, this.state.positions[AI], dice, !this.trainingMode);
+        const actionToUse = chosenAction === -1 ? legalActions[0] : chosenAction;
+        const moveResult = this.applyMove(AI, actionToUse, dice);
+        const nextState = this.stateKey(HUMAN, 0);
+        const nextLegalActions = this.legalActionsFor(HUMAN, 1, this.state.positions[HUMAN]);
+        this.agent.update(state, actionToUse, moveResult.reward, nextState, this.state.positions[HUMAN], 1, nextLegalActions);
+
+        this.render();
+        this.addLog(`AI moved token ${actionToUse + 1} by <strong>${dice}</strong> to cell <strong>${this.state.positions[AI][actionToUse]}</strong>.`);
+
+        if (this.state.finished[AI] === TOKEN_COUNT) {
+          this.finishGame(AI);
+          return;
+        }
+
+        this.endTurn(HUMAN);
+        this.updateStatus('Your turn to roll');
+        this.turnValueEl.textContent = 'Human';
+        this.turnNoteEl.textContent = 'Roll the dice, then click one of your highlighted tokens to move it.';
+      }
+
+      async trainAI(episodes) {
+        const oldEpsilon = this.agent.epsilon;
+        this.agent.epsilon = 0.28;
+
+        for (let episode = 0; episode < episodes; episode += 1) {
+          const sim = {
+            positions: [Array(TOKEN_COUNT).fill(0), Array(TOKEN_COUNT).fill(0)],
+            finished: [0, 0],
+            currentPlayer: HUMAN,
+          };
+
+          let turns = 0;
+          while (sim.finished[HUMAN] < TOKEN_COUNT && sim.finished[AI] < TOKEN_COUNT && turns < 120) {
+            const player = sim.currentPlayer;
+            const dice = Math.floor(Math.random() * 6) + 1;
+            const state = [
+              player,
+              dice,
+              ...sim.positions[HUMAN],
+              ...sim.positions[AI],
+              sim.finished[HUMAN],
+              sim.finished[AI],
+            ].join('|');
+
+            const legalActions = this.agent.availableActions(sim.positions[player], dice);
+            if (!legalActions.length) {
+              sim.currentPlayer = 1 - player;
+              turns += 1;
+              continue;
+            }
+
+            const action = this.agent.chooseAction(state, sim.positions[player], dice, true);
+            const chosenAction = action === -1 ? legalActions[0] : action;
+
+            const currentPosition = sim.positions[player][chosenAction];
+            let reward = dice * 0.25;
+            if (currentPosition + dice > BOARD_SIZE) {
+              reward = -0.5;
+            } else {
+              sim.positions[player][chosenAction] += dice;
+              if (sim.positions[player][chosenAction] === BOARD_SIZE) {
+                sim.finished[player] += 1;
+                reward += 10;
+              }
+              if (sim.finished[player] === TOKEN_COUNT) {
+                reward += 80;
+              }
+            }
+
+            const nextPlayer = 1 - player;
+            const nextDice = Math.floor(Math.random() * 6) + 1;
+            const nextState = [
+              nextPlayer,
+              nextDice,
+              ...sim.positions[HUMAN],
+              ...sim.positions[AI],
+              sim.finished[HUMAN],
+              sim.finished[AI],
+            ].join('|');
+            const nextLegalActions = this.agent.availableActions(sim.positions[nextPlayer], nextDice);
+            this.agent.update(state, chosenAction, reward, nextState, sim.positions[nextPlayer], nextDice, nextLegalActions);
+
+            sim.currentPlayer = nextPlayer;
+            turns += 1;
+          }
+
+          if ((episode + 1) % 250 === 0) {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            this.qStatesEl.textContent = String(this.agent.qTable.size);
+          }
+        }
+
+        this.agent.epsilon = oldEpsilon;
+        this.updateStats();
+      }
+
+      async playAIDemo(rounds) {
+        const oldEpsilon = this.agent.epsilon;
+        this.agent.epsilon = 0.05;
+
+        for (let round = 0; round < rounds; round += 1) {
+          this.resetGame();
+          this.trainingMode = false;
+
+          let safety = 0;
+          while (!this.gameOver && safety < 80) {
+            if (this.state.currentPlayer === HUMAN) {
+              const dice = this.rollDice();
+              const legalActions = this.legalActionsFor(HUMAN, dice);
+              if (legalActions.length) {
+                this.activeDice = dice;
+                const state = this.stateKey(HUMAN, dice);
+                const action = this.agent.chooseAction(state, this.state.positions[HUMAN], dice, false);
+                const result = this.applyMove(HUMAN, action, dice);
+                const nextState = this.stateKey(AI, 0);
+                const nextLegalActions = this.legalActionsFor(AI, 1, this.state.positions[AI]);
+                this.agent.update(state, action, result.reward, nextState, this.state.positions[AI], 1, nextLegalActions);
+                this.addLog(`Demo human rolled <strong>${dice}</strong> and moved token ${action + 1}.`);
+                if (this.state.finished[HUMAN] === TOKEN_COUNT) {
+                  this.finishGame(HUMAN);
+                  break;
+                }
+              }
+              this.state.currentPlayer = AI;
+            } else {
+              const dice = this.rollDice();
+              const state = this.stateKey(AI, dice);
+              const legalActions = this.legalActionsFor(AI, dice);
+              if (legalActions.length) {
+                const action = this.agent.chooseAction(state, this.state.positions[AI], dice, false);
+                const result = this.applyMove(AI, action, dice);
+                const nextState = this.stateKey(HUMAN, 0);
+                const nextLegalActions = this.legalActionsFor(HUMAN, 1, this.state.positions[HUMAN]);
+                this.agent.update(state, action, result.reward, nextState, this.state.positions[HUMAN], 1, nextLegalActions);
+                this.addLog(`Demo AI rolled <strong>${dice}</strong> and moved token ${action + 1}.`);
+                if (this.state.finished[AI] === TOKEN_COUNT) {
+                  this.finishGame(AI);
+                  break;
+                }
+              }
+              this.state.currentPlayer = HUMAN;
+            }
+            this.render();
+            safety += 1;
+            await new Promise((resolve) => setTimeout(resolve, 150));
+          }
+          if (!this.gameOver) {
+            break;
+          }
+        }
+
+        this.agent.epsilon = oldEpsilon;
+        this.updateStats();
+      }
+    }
+
+    const game = new MiniLudoGame();
+  </script>
+</body>
+</html>
